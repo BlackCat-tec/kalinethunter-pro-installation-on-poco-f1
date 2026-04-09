@@ -4,6 +4,60 @@ A step-by-step Windows 11 guide for installing Kali NetHunter Pro on the Xiaomi 
 
 This guide is written for people who want one complete reference instead of jumping between Xiaomi, Android, and Kali docs.
 
+## Quick Start
+
+If you already understand the risks and just want the short version, this is the clean path:
+
+1. Enable `OEM unlocking` and `USB debugging` on the phone.
+2. Bind your Mi account in `Mi Unlock status`.
+3. Use Mi Unlock on Windows until the bootloader reports:
+   - `Device unlocked: true`
+   - `unlocked: yes`
+4. Fix Windows fastboot detection if needed.
+5. Download and verify the official `kali-nethunterpro-2026.1-sdm845.tar.xz` archive.
+6. Extract it.
+7. Identify the correct Poco F1 panel variant.
+8. Flash:
+
+```powershell
+$adb='C:\Users\gowda\AppData\Local\Android\Sdk\platform-tools\adb.exe'
+$fb='C:\Users\gowda\AppData\Local\Android\Sdk\platform-tools\fastboot.exe'
+$rootfs='C:\Users\gowda\Downloads\nhpro-sdm845\nethunterpro-20260320-sdm845-phosh.rootfs.img'
+$boot='C:\Users\gowda\Downloads\nhpro-sdm845\nethunterpro-20260320-sdm845-phosh.boot-beryllium-tianma.img'
+
+& $adb reboot bootloader
+& $fb flash userdata $rootfs
+& $fb flash boot $boot
+& $fb erase dtbo
+& $fb reboot
+```
+
+9. Boot into Kali and log in with:
+   - user: `kali`
+   - password: `1234`
+10. Enable SSH:
+
+```bash
+sudo systemctl enable --now ssh
+ip -br a
+```
+
+11. Connect from Windows:
+
+```powershell
+ssh kali@<phone-ip>
+```
+
+If any of those steps fail, continue through the detailed sections below in order.
+
+## What This Repo Contains
+
+- A full end-to-end Windows 11 guide
+- The USB fastboot registry fix used to solve missing fastboot detection
+- A PowerShell watcher script to observe Windows fastboot enumeration
+- The exact Poco F1-specific panel selection logic used during a real installation
+- Recovery guidance for returning to stock Android
+
 ## Important Warning
 
 Kali NetHunter Pro is not the normal Android NetHunter app workflow.
@@ -503,6 +557,95 @@ sudo dpkg --configure -a
 sudo apt -f install
 ```
 
+## Step 11: Roll Back to Stock Android
+
+If you want to leave NetHunter Pro and go back to a normal Android system, the safest path is flashing a full Poco F1 fastboot ROM.
+
+### What You Need
+
+- A Poco F1 (`beryllium`) fastboot ROM, not a recovery ZIP
+- Xiaomi MiFlash on Windows, or the included fastboot flash scripts from the extracted ROM
+- Bootloader still unlocked
+
+Example ROM folder layout:
+
+```text
+beryllium_global_images_V12.0.3.0.QEJMIXM_20201227.0000.00_10.0_global_f4a9dbd1d3
+```
+
+### Recommended Safe Restore Path
+
+1. Download the correct Poco F1 fastboot ROM for your region/build.
+2. Extract it on Windows.
+3. Boot the phone into fastboot.
+4. Use MiFlash or the ROM's own flashing scripts to restore Android.
+
+### Restore with MiFlash
+
+1. Open MiFlash as Administrator.
+2. Select the extracted Poco F1 fastboot ROM folder.
+3. Put the phone in fastboot mode and connect it.
+4. Click `refresh` and confirm the phone appears.
+5. At the bottom, choose:
+   - `clean all`
+
+Do not choose `clean all and lock` unless you are fully back on stock firmware and are certain every partition is stock.
+
+6. Click `flash`.
+
+### Restore with the ROM's Included Scripts
+
+Some fastboot ROMs include scripts such as:
+
+- `flash_all.bat`
+- `flash_all_except_storage.bat`
+- `flash_all_lock.bat`
+
+If you use the ROM scripts, the safest choice is usually:
+
+```text
+flash_all.bat
+```
+
+Avoid:
+
+```text
+flash_all_lock.bat
+```
+
+unless you are intentionally returning to a fully stock, lock-safe Xiaomi state.
+
+### Verify Android Restore
+
+After Android boots:
+
+- Complete setup
+- Re-enable Developer options if needed
+- Check that touch, display, Wi-Fi, and mobile network work normally
+
+If you want to relock the bootloader afterward, do it only when:
+
+- stock ROM is installed
+- stock boot image is installed
+- stock recovery/vendor partitions are installed
+- the phone boots normally without modifications
+
+Relocking on a modified or partially restored system can hard-break boot.
+
+### Common Rollback Problems
+
+#### MiFlash does not detect the phone
+
+This is the same fastboot driver problem described earlier. Fix fastboot detection first, then retry MiFlash.
+
+#### Phone boots but touch or display is broken after returning to Android
+
+That usually means the restore was incomplete or the wrong package was used. Reflash the full correct `beryllium` fastboot ROM again.
+
+#### Want Android and Kali both
+
+NetHunter Pro is not the right path for dual use. If you want to keep Android and still use Kali tooling, consider standard Android NetHunter instead of NetHunter Pro.
+
 ## Troubleshooting
 
 ### Problem: `adb` or `fastboot` is "not recognized" in PowerShell
@@ -591,4 +734,3 @@ systemctl status ssh
 - [Kali downloads](https://kali.download/nethunterpro-images/current/)
 - [Kali SHA256SUMS](https://kali.download/nethunterpro-images/current/SHA256SUMS)
 - [Xiaomi bootloader unlock page](https://en.miui.com/unlock/download_en.html)
-
